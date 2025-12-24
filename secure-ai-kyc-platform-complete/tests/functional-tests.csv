@@ -1,0 +1,38 @@
+Test_ID,Module,Test_Scenario,Preconditions,Test_Steps,Expected_Result,Priority
+FT_AUTH_001,Authentication,Login with valid credentials,User exists in system,"POST /auth/login with valid username & password",JWT token returned with role,High
+FT_AUTH_002,Authentication,Login with invalid password,User exists,"POST /auth/login with wrong password",401 Unauthorized error,High
+FT_AUTH_003,Authentication,Access protected API without token,None,"POST /kyc/upload without Authorization header",401 Unauthorized,High
+FT_AUTH_004,Authentication,Access protected API with expired token,Expired JWT,"POST /kyc/upload with expired token",401 Unauthorized,High
+
+FT_KYC_001,KYC Upload,Upload valid passport image,User logged in,"Upload JPG/PNG passport via /kyc/upload",KYC status = VERIFIED or IN_VERIFICATION,High
+FT_KYC_002,KYC Upload,Upload valid PDF document,User logged in,"Upload PDF document",Upload accepted and AI pipeline triggered,High
+FT_KYC_003,KYC Upload,Upload unsupported file type,User logged in,"Upload .exe or .txt file",400 Unsupported file type error,High
+FT_KYC_004,KYC Upload,Upload file exceeding size limit,User logged in,"Upload file > configured size",400 File size exceeded error,Medium
+
+FT_AI_001,AI OCR,OCR extracts text successfully,Valid document uploaded,"Trigger AI pipeline",OCR fields populated,High
+FT_AI_002,AI OCR,Low OCR confidence handling,Blurred document,"Trigger AI pipeline",Status = REUPLOAD_REQUIRED,High
+FT_AI_003,Quality Agent,Detect blurred image,Blurred image uploaded,"Trigger quality agent",Quality score below threshold,High
+FT_AI_004,Fraud Agent,High fraud score handling,Tampered document,"Trigger fraud agent",Status = MANUAL_REVIEW,High
+
+FT_POLICY_001,Policy Engine,All policy rules satisfied,Valid document & scores,"Evaluate policy rules",Status = VERIFIED,High
+FT_POLICY_002,Policy Engine,Missing mandatory OCR fields,Incomplete document,"Evaluate policy rules",Status = REUPLOAD_REQUIRED,High
+FT_POLICY_003,Policy Engine,Unsupported document type,Unknown doc type,"Upload document",REUPLOAD_REQUIRED with reason,Medium
+
+FT_STATUS_001,KYC Status,Fetch KYC status by ID,Valid KYC ID,"GET /kyc/status/{kyc_id}",Correct KYC status returned,High
+FT_STATUS_002,KYC Status,Fetch status for another user,User A logged in,"GET /kyc/status of User B",403 Forbidden,High
+FT_STATUS_003,KYC Status,List customer KYC cases,User logged in,"GET /kyc/my-cases",All user KYC cases listed,Medium
+
+FT_AUDIT_001,Audit Logs,Audit log on document upload,Upload performed,"Check audit store","UPLOAD action logged",High
+FT_AUDIT_002,Audit Logs,Audit log on AI decision,AI pipeline completed,"Check audit store","KYC_DECISION logged",High
+FT_AUDIT_003,Audit Logs,Audit immutability check,Audit logs exist,"Attempt DELETE on audit_log table",Delete blocked,High
+
+FT_UI_001,UI Login,Successful UI login,Backend running,"Login via UI",Redirect to dashboard,High
+FT_UI_002,UI Upload,Upload KYC via UI,Logged in via UI,"Upload file through UI",Status displayed correctly,High
+FT_UI_003,UI Session,Logout clears session,User logged in,"Click logout",User redirected to login,Medium
+
+FT_SECURITY_001,Security,SQL Injection attempt,User logged in,"Inject SQL in login input",Request rejected,High
+FT_SECURITY_002,Security,Path traversal in filename,User logged in,"Upload file with ../ in name",Filename sanitized,High
+FT_SECURITY_003,Security,Unauthorized audit access,Customer logged in,"Access audit logs endpoint",403 Forbidden,High
+
+FT_SYSTEM_001,System,Health check API,None,"GET /health",Status = UP,Low
+FT_SYSTEM_002,System,Readiness check,None,"GET /ready",All services READY,Low

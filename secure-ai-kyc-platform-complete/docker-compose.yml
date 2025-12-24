@@ -1,0 +1,85 @@
+version: "3.9"
+
+name: secure-ai-kyc-platform
+
+networks:
+  kyc_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+services:
+
+  # --------------------------------------------------
+  # PostgreSQL Database
+  # --------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: kyc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kycdb
+      POSTGRES_USER: kyc_user
+      POSTGRES_PASSWORD: kyc_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - kyc_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kyc_user -d kycdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --------------------------------------------------
+  # Backend – FastAPI
+  # --------------------------------------------------
+  backend:
+    image: python:3.11-slim
+    container_name: kyc_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+      - uploads_data:/app/secure_uploads
+    command: >
+      sh -c "
+      pip install --no-cache-dir -r requirements.txt &&
+      uvicorn main:app --host 0.0.0.0 --port 8000
+      "
+    environment:
+      DATABASE_URL: postgresql://kyc_user:kyc_password@postgres:5432/kycdb
+      JWT_SECRET_KEY: CHANGE_ME_SUPER_SECRET
+      ENV: production
+    ports:
+      - "8000:8000"
+    networks:
+      - kyc_net
+
+  # --------------------------------------------------
+  # AI Code Quality Checker (Streamlit)
+  # --------------------------------------------------
+  code_quality_agent:
+    image: python:3.11-slim
+    container_name: ai_code_quality_agent
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./ai-code-quality-agent:/app
+    command: >
+      sh -c "
+      pip install --no-cache-dir streamlit &&
+      streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+      "
+    ports:
+      - "8501:8501"
+    networks:
+      - kyc_net
